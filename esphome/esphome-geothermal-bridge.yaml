@@ -1,0 +1,55 @@
+# Transparent serial bridge for the heat pump's Rego service port.
+# Raw Rego bytes over TCP port 9265 (the openHAB default), no protocol logic on the ESP.
+# Use with crnjan/regoheatpump-ha: socket://esphome-geothermal.local:9265
+# Same device name and secrets as esphome-geothermal.yaml, so either can be flashed over the other.
+esphome:
+  name: esphome-geothermal
+  friendly_name: esphome-geothermal
+
+esp32:
+  board: esp32-c3-devkitm-1
+  framework:
+    type: arduino
+
+# GPIO20/21 are UART0 on the C3, so keep the logger off the UART.
+logger:
+  baud_rate: 0
+
+api:
+  encryption:
+    key: !secret geothermal_api_key
+
+ota:
+  - platform: esphome
+    password: !secret geothermal_ota_password
+
+wifi:
+  ssid: !secret wifi_ssid
+  password: !secret wifi_password
+  ap:
+    ssid: "Esphome-Geothermal"
+    password: !secret geothermal_ap_password
+
+captive_portal:
+
+uart:
+  id: uart_bus
+  tx_pin: GPIO21
+  rx_pin: GPIO20
+  baud_rate: 19200
+
+uart_tcp:
+  - id: rego_tcp
+    uart_id: uart_bus
+    role: server
+    port: 9265
+    # Anyone who can connect can write to the heat pump, so only allow the HA host and the desktop.
+    allowed_ips:
+      - 192.168.1.10  # Home Assistant (example address)
+      - 192.168.1.11  # desktop (example address)
+
+binary_sensor:
+  - platform: uart_tcp
+    uart_tcp_id: rego_tcp
+    connected:
+      name: Rego bridge client connected

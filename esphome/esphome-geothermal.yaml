@@ -1,0 +1,374 @@
+# Old config for the ESP32-C3 on the heat pump's service port, as it ran until 2026-10-25.
+# WARNING: the sensor and device addresses below use the Rego 636 map, but this pump
+# (a Rego 638) uses the 637 map, so every reading is 2 registers off (docs/probe-2026-10-25.md).
+# The ESP now runs esphome-geothermal-bridge.yaml instead.
+# Secrets live in secrets.yaml next to this file (see secrets.example.yaml).
+esphome:
+  name: esphome-geothermal
+  friendly_name: esphome-geothermal
+
+external_components:
+  - source: github://dala318/esphome-rego600
+  #- source: github://tube0013/esphome-stream-server-v2
+
+esp32:
+  board: esp32-c3-devkitm-1
+  framework:
+    type: arduino
+
+# Enable logging
+logger:
+  baud_rate: 0
+
+# Enable Home Assistant API
+api:
+  encryption:
+    key: !secret geothermal_api_key
+
+ota:
+  - platform: esphome
+    password: !secret geothermal_ota_password
+
+wifi:
+  ssid: !secret wifi_ssid
+  password: !secret wifi_password
+
+  # Enable fallback hotspot (captive portal) in case wifi connection fails
+  ap:
+    ssid: "Esphome-Geothermal"
+    password: !secret geothermal_ap_password
+
+captive_portal:
+
+uart:
+  id: uart_bus
+  tx_pin: GPIO21 #GPIO4 #GPIO21
+  rx_pin: GPIO20 #GPIO5 #GPIO20
+  baud_rate: 19200
+  debug:
+    direction: BOTH
+    dummy_receiver: false
+    # after:
+    #   delimiter: "\n"
+    sequence:
+      # - lambda: UARTDebug::log_string(direction, bytes);
+      - lambda: UARTDebug::log_hex(direction, bytes, ':');
+
+# stream_server:
+#   id: ss
+#   uart_id: uart_bus
+#   port: 6638
+
+# binary_sensor:
+#   - platform: stream_server
+#     stream_server: ss
+#     name: "Clients"
+
+rego600:
+  # Vi har en Rego636+
+  # Wrong: the probe on 2026-10-25 showed a Rego 638 with the 637 map,
+  # so subtract 2 from the sensor and device addresses below.
+  uart_id: uart_bus
+  id: rego600_hub
+  log_all: true     # Optional, print some more
+  read_delay: 10ms  # Optional, delay to first reading of UART
+  retry_sleep: 50ms # Optional, delay between read attempts
+  retry_attempts: 9 # Optional, number of read retry attempts
+  # model: rego600    # Not in use!
+  
+
+
+
+
+binary_sensor:
+  - platform: rego600
+    # rego600_id: rego600_hub  # Optional if only one hub
+    name: Ground loop pump P3
+    rego_variable: 0x01FF
+    update_interval: 10s
+
+  - platform: rego600
+    name: Compresor
+    rego_variable: 0x0200
+
+  #- platform: rego600
+  #  name: CompresorOld
+  #  rego_variable: 0x01FE
+
+  - platform: rego600
+    name: Additional heat 3kW
+    rego_variable: 0x0201
+
+  - platform: rego600
+    name: Additional heat 6kW
+    rego_variable: 0x0202
+
+  - platform: rego600
+    name: Radiator pump P1
+    rego_variable: 0x0205
+
+  - platform: rego600
+    name: Heat carrier pump P2
+    rego_variable: 0x0206
+
+  - platform: rego600
+    name: Tree-way valve VXV
+    rego_variable: 0x0207
+
+  - platform: rego600
+    name: Alarm
+    rego_variable: 0x0208
+
+sensor:
+  - platform: rego600
+    name: Radiator return GT1
+    rego_variable: 0x020B
+    value_factor: 0.1
+    unit_of_measurement: °C
+    state_class: measurement
+    accuracy_decimals: 1
+    update_interval: 10s
+
+  - platform: rego600
+    name: Outdoor GT2
+    rego_variable: 0x020C
+    value_factor: 0.1
+    unit_of_measurement: °C
+    state_class: measurement
+    accuracy_decimals: 1
+
+  - platform: rego600
+    name: Hot water GT3
+    rego_variable: 0x020D
+    value_factor: 0.1
+    unit_of_measurement: °C
+    state_class: measurement
+    accuracy_decimals: 1
+
+  - platform: rego600
+    name: Forward GT4
+    rego_variable: 0x020E
+    value_factor: 0.1
+    unit_of_measurement: °C
+    state_class: measurement
+    accuracy_decimals: 1
+
+  - platform: rego600
+    name: Room GT5
+    rego_variable: 0x020F
+    value_factor: 0.1
+    unit_of_measurement: °C
+    state_class: measurement
+    accuracy_decimals: 1
+
+  - platform: rego600
+    name: Compressor GT6
+    rego_variable: 0x0210
+    value_factor: 0.1
+    unit_of_measurement: °C
+    state_class: measurement
+    accuracy_decimals: 1
+
+  - platform: rego600
+    name: Heat fluid out GT8
+    rego_variable: 0x0211
+    value_factor: 0.1
+    unit_of_measurement: °C
+    state_class: measurement
+    accuracy_decimals: 1
+
+  - platform: rego600
+    name: Heat fluid in GT9
+    rego_variable: 0x0212
+    value_factor: 0.1
+    unit_of_measurement: °C
+    state_class: measurement
+    accuracy_decimals: 1
+
+  - platform: rego600
+    name: Cold fluid in GT10
+    rego_variable: 0x0213
+    value_factor: 0.1
+    unit_of_measurement: °C
+    state_class: measurement
+    accuracy_decimals: 1
+
+  - platform: rego600
+    name: Cold fluid out GT11
+    rego_variable: 0x0214
+    value_factor: 0.1
+    unit_of_measurement: °C
+    state_class: measurement
+    accuracy_decimals: 1
+
+  - platform: rego600
+    name: External hot water GT3x
+    rego_variable: 0x0215
+    value_factor: 0.1
+    unit_of_measurement: °C
+    state_class: measurement
+    accuracy_decimals: 1
+
+  - platform: template
+    name: Fake indoor actual temp
+    id: indoor_temp
+    lambda: |-
+      return id(gt1_target).state;
+
+# # button:
+# #   - platform: rego600
+# #     name: External control
+# #     rego_variable: 0x0213
+
+number:
+  - platform: rego600
+    name: GT1 Target value
+    id: gt1_target
+    rego_variable: 0x006E
+    value_factor: 0.1
+    unit_of_measurement: °C
+    min_value: 0
+    max_value: 100
+    step: 1
+    update_interval: 10s
+
+  # - platform: rego600
+  #   name: GT1 On value
+  #   rego_variable: 0x006F
+  #   value_factor: 0.1
+  #   unit_of_measurement: °C
+  #   min_value: 0
+  #   max_value: 100
+  #   step: 1
+
+  # - platform: rego600
+  #   name: GT1 Off value
+  #   rego_variable: 0x0070
+  #   value_factor: 0.1
+  #   unit_of_measurement: °C
+  #   min_value: 0
+  #   max_value: 100
+  #   step: 1
+
+  # - platform: rego600
+  #   name: GT3 Target value
+  #   rego_variable: 0x002B
+  #   value_factor: 0.1
+  #   unit_of_measurement: °C
+  #   min_value: 0
+  #   max_value: 100
+  #   step: 1
+
+#   - platform: rego600
+#     name: GT3 On value
+#     rego_variable: 0x0073
+#     value_factor: 0.1
+#     unit_of_measurement: °C
+#     min_value: 0
+#     max_value: 100
+#     step: 1
+
+#   - platform: rego600
+#     name: GT3 Off value
+#     rego_variable: 0x0074
+#     value_factor: 0.1
+#     unit_of_measurement: °C
+#     min_value: 0
+#     max_value: 100
+#     step: 1
+
+#   - platform: rego600
+#     name: GT4 Target value
+#     rego_variable: 0x006D
+#     value_factor: 0.1
+#     unit_of_measurement: °C
+#     min_value: 0
+#     max_value: 100
+#     step: 1
+
+  - platform: rego600
+    name: Add heat power in %
+    rego_variable: 0x006C
+    value_factor: 0.1
+    unit_of_measurement: "%"
+    min_value: 0
+    max_value: 100
+    step: 1
+
+
+
+
+
+
+
+
+
+
+# binary_sensor:
+#   # - platform: rego600
+#   #   rego600_id: rego600_hub  # Optional if only one hub
+#   #   name: Radiator pump P1
+#   #   rego_variable: 0x0205 #0x0205 #0x0203
+
+#   - platform: rego600
+#     # rego600_id: rego600_hub  # Optional if only one hub
+#     name: Ground loop pump P3
+#     rego_variable: 0x01FF
+
+#   # - platform: rego600
+#   #   name: Compresor
+#   #   rego_variable: 0x01FE
+
+#   # - platform: rego600
+#   #   name: Additional heat 3kW
+#   #   rego_variable: 0x01FF
+
+#   # - platform: rego600
+#   #   name: Additional heat 6kW
+#   #   rego_variable: 0x0200
+
+#   # - platform: rego600
+#   #   name: Radiator pump P1
+#   #   rego_variable: 0x0203
+
+#   # - platform: rego600
+#   #   name: Heat carrier pump P2
+#   #   rego_variable: 0x0204
+
+#   # - platform: rego600
+#   #   name: Tree-way valve VXV
+#   #   rego_variable: 0x0205
+
+#   # - platform: rego600
+#   #   name: Alarm
+#   #   rego_variable: 0x0206
+
+# sensor:
+#   - platform: rego600
+#     name: Radiator return GT1
+#     rego_variable: 0x020B #0x020B #0x0209
+#     value_factor: 0.1         # Optional, scale factor multiply register-value -> real
+#     # All configurations inherited from basic sensor
+#     unit_of_measurement: °C
+#     state_class: measurement
+#     accuracy_decimals: 1
+
+#   - platform: rego600
+#     name: Cold fluid in GT10
+#     rego_variable: 0x020D
+#     value_factor: 0.1
+#     unit_of_measurement: °C
+#     state_class: measurement
+#     accuracy_decimals: 1
+
+#   - platform: rego600
+#     name: Cold fluid out GT11
+#     rego_variable: 0x020E
+#     value_factor: 0.1
+#     unit_of_measurement: °C
+#     state_class: measurement
+#     accuracy_decimals: 1
+
+#   # - platform: rego600
+#   #   name: Outdoor GT2
+#   #   rego_variable: 0x020C #0x020C #0x020A
